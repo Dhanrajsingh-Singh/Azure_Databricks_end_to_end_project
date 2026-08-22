@@ -1,0 +1,71 @@
+resources:
+  jobs:
+    Azure_Databricks_End_To_End_Pipeline:
+      name: Azure_Databricks_End_To_End_Pipeline
+      schedule:
+        quartz_cron_expression: 11 43 18 * * ?
+        timezone_id: Asia/Calcutta
+        pause_status: UNPAUSED
+      tasks:
+        - task_key: parameters
+          notebook_task:
+            notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/parameters/parameters.py
+            source: WORKSPACE
+        - task_key: Bronze_Autoloader
+          depends_on:
+            - task_key: parameters
+          for_each_task:
+            inputs: "{{tasks.parameters.values.output_datasets}}"
+            task:
+              task_key: Bronze_Autoloader_iteration
+              notebook_task:
+                notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/bronze/bronze_layer.py
+                base_parameters:
+                  file_name: "{{input.file_name}}"
+                source: WORKSPACE
+        - task_key: Silver_customer
+          depends_on:
+            - task_key: Bronze_Autoloader
+          notebook_task:
+            notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/silver/customers.py
+            source: WORKSPACE
+        - task_key: Silver_orders
+          depends_on:
+            - task_key: Bronze_Autoloader
+          notebook_task:
+            notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/silver/Orders.py
+            source: WORKSPACE
+        - task_key: Silver_product
+          depends_on:
+            - task_key: Bronze_Autoloader
+          notebook_task:
+            notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/silver/products.py
+            source: WORKSPACE
+        - task_key: gold_customers
+          depends_on:
+            - task_key: Silver_customer
+            - task_key: Silver_orders
+            - task_key: Silver_product
+          notebook_task:
+            notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/gold/customers.py
+            base_parameters:
+              init_load_flag: "1"
+            source: WORKSPACE
+        - task_key: gold_products
+          depends_on:
+            - task_key: Silver_customer
+            - task_key: Silver_orders
+            - task_key: Silver_product
+          notebook_task:
+            notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/gold/products.py
+            source: WORKSPACE
+        - task_key: Fact_Qrders
+          depends_on:
+            - task_key: gold_customers
+            - task_key: gold_products
+          notebook_task:
+            notebook_path: /Workspace/Users/singhdhanraj10121999@gmail.com/Projects/Azure Databricks End-to-end projects/Azure_Databricks_end_to_end_project/Azure_databricks_project/src/gold/orders.py
+            source: WORKSPACE
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
